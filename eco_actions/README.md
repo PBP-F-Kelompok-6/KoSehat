@@ -38,7 +38,7 @@ Respons 201 (waktu contoh):
 {"ok":true,"check_in":{"id":1,"date":"2026-12-01","reusable_bottle":true,"save_electricity":true,"went_shopping":true,"reusable_bag":false,"waste_categories":["organic","recyclable"],"total_points":30,"points_breakdown":{"reusable_bottle":10,"save_electricity":10,"reusable_bag":0,"waste_sorting":10},"created_at":"2026-12-01T10:00:00+07:00","updated_at":"2026-12-01T10:00:00+07:00"}}
 ```
 
-Jika `went_shopping` false, `reusable_bag` harus null (boleh dihilangkan pada POST/PUT); jika true, wajib boolean. Kategori lain yang diperbolehkan adalah `residual`. `total_points`, `points_breakdown`, dan pengguna ditentukan server; masukan untuk poin diabaikan. `points_breakdown` tersedia di respons create, list, retrieve, dan update; jumlah komponennya sama dengan `total_points` untuk check-in yang disimpan melalui API. Tanggal mendatang, kategori kosong/tidak valid/duplikat, serta tipe boolean yang tidak valid ditolak.
+Jika `went_shopping` false, `reusable_bag` harus null (boleh dihilangkan pada POST/PUT); jika true, wajib boolean. Kategori lain yang diperbolehkan adalah `residual`. `total_points`, `points_breakdown`, dan pengguna ditentukan server; masukan untuk poin diabaikan. `points_breakdown` tersedia di respons create, list, retrieve, dan update; jumlah komponennya sama dengan `total_points` untuk check-in yang disimpan melalui API. Waste Sorting bersifat opsional: kirim `waste_categories: []` jika tidak memilah sampah (0 poin); satu atau lebih kategori valid memperoleh 10 poin. Tanggal mendatang, kategori tidak valid/duplikat, serta tipe boolean yang tidak valid ditolak. Total harian dapat bernilai 0.
 
 ## Contoh ringkasan
 

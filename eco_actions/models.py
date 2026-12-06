@@ -9,7 +9,7 @@ class EcoActionCheckIn(models.Model):
     save_electricity = models.BooleanField()
     went_shopping = models.BooleanField()
     reusable_bag = models.BooleanField(null=True, blank=True)
-    waste_categories = models.JSONField()
+    waste_categories = models.JSONField(blank=True)
     total_points = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

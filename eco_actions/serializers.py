@@ -16,7 +16,7 @@ class EcoActionCheckInSerializer(serializers.ModelSerializer):
     save_electricity = StrictBooleanField()
     went_shopping = StrictBooleanField()
     reusable_bag = StrictBooleanField(allow_null=True, required=False)
-    waste_categories = serializers.ListField(child=serializers.CharField(), allow_empty=False)
+    waste_categories = serializers.ListField(child=serializers.CharField(), allow_empty=True)
     points_breakdown = serializers.SerializerMethodField()
 
     class Meta:

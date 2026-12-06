@@ -41,7 +41,7 @@ class EcoActionsTests(TestCase):
         invalid = [
             {"date": (self.today + timedelta(days=1)).isoformat()}, {"date": "not-a-date"},
             {"went_shopping": False, "reusable_bag": True}, {"went_shopping": True, "reusable_bag": None},
-            {"waste_categories": []}, {"waste_categories": ["glass"]},
+            {"waste_categories": ["glass"]},
             {"waste_categories": ["organic", "organic"]}, {"waste_categories": [{}]},
             {"reusable_bottle": 1}, {"save_electricity": "true"},
         ]
@@ -218,3 +218,34 @@ class EcoActionsTests(TestCase):
         self.assertEqual(response.json()["existing_check_in_id"], existing["id"])
         self.assertEqual(response.json()["errors"]["date"], response.json()["message"])
         self.assertEqual(EcoActionCheckIn.objects.count(), 1)
+
+    def test_empty_waste_zero_points_and_update_summary(self):
+        self.data.update(reusable_bottle=False, save_electricity=False, went_shopping=False, reusable_bag=None, waste_categories=[])
+        item = self.create()
+        self.assertEqual(item["total_points"], 0)
+        self.assertEqual(item["points_breakdown"]["waste_sorting"], 0)
+        url = self.detail(item["id"])
+        summary_url = reverse("eco_actions:weekly_summary")
+        response = self.client.patch(url, json.dumps({"waste_categories": ["organic", "residual"]}), content_type="application/json")
+        self.assertEqual(response.json()["check_in"]["total_points"], 10)
+        self.assertEqual(self.client.get(summary_url, {"week": item["date"]}).json()["total_points"], 10)
+        response = self.client.patch(url, json.dumps({"waste_categories": []}), content_type="application/json")
+        self.assertEqual(response.json()["check_in"]["points_breakdown"]["waste_sorting"], 0)
+        self.assertEqual(response.json()["check_in"]["total_points"], 0)
+        self.assertEqual(self.client.delete(url).status_code, 200)
+        self.assertEqual(self.client.get(summary_url, {"week": item["date"]}).json()["check_in_count"], 0)
+
+    def test_unique_by_user_and_date_across_weeks(self):
+        monday = self.today - timedelta(days=self.today.weekday())
+        for day in [monday - timedelta(days=9), monday - timedelta(days=8), monday - timedelta(days=1)]:
+            self.data["date"] = day.isoformat()
+            self.assertEqual(self.post(self.data).status_code, 201)
+        response = self.post(self.data)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "duplicate_check_in")
+        self.client.force_login(self.other)
+        self.assertEqual(self.post(self.data).status_code, 201)
+
+    def test_model_full_clean_accepts_empty_waste(self):
+        checkin = EcoActionCheckIn(user=self.user, date=self.today, reusable_bottle=False, save_electricity=False, went_shopping=False, reusable_bag=None, waste_categories=[])
+        checkin.full_clean()
