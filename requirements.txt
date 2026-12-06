@@ -6,3 +6,4 @@ requests
 urllib3
 python-dotenv
 django-cas-ng
+djangorestframework==3.15.2

@@ -47,6 +47,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'habit_tracker',
+    'eco_actions',
+    'rest_framework',
     'meal_planner',
     'django_cas_ng',
     'user_profile',
