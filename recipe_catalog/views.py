@@ -145,6 +145,24 @@ def recipe_detail_api(request, recipe_id):
     })
 
 @require_GET
+def article_list_api(request):
+    articles = EducationArticle.objects.all().order_by('-created_at')
+    return JsonResponse({
+        'status': 'success',
+        'articles': [
+            {
+                'id': article.id,
+                'title': article.title,
+                'snippet': article.snippet,
+                'read_time_minutes': article.read_time_minutes,
+                'category': article.category,
+                'created_at': article.created_at.strftime('%d %b %Y'),
+            }
+            for article in articles
+        ]
+    })
+
+@require_GET
 def article_detail_api(request, article_id):
     article = get_object_or_404(EducationArticle, pk=article_id)
     return JsonResponse({
