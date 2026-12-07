@@ -6,3 +6,4 @@ requests
 urllib3
 python-dotenv
 django-cas-ng
+django-cors-headers
