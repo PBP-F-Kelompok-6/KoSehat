@@ -4,9 +4,11 @@ Base path: `/eco-actions/api/`. Tanggal berformat `YYYY-MM-DD` dan mengikuti zon
 
 ## Autentikasi dan CSRF
 
-Endpoint menggunakan DRF `SessionAuthentication` dan `IsAuthenticated`, dengan sesi Django yang sama seperti website. Login project saat ini (`/auth/login/`) menggunakan form HTML, token CSRF, dan redirect; belum ada endpoint login JSON Flutter. Cookie `sessionid` harus dikirim pada setiap request. Untuk POST, PUT, PATCH, dan DELETE, kirim juga cookie `csrftoken` serta header `X-CSRFToken` dengan nilai token yang berlaku setelah login. Token dapat berubah saat login: gunakan token terbaru dari respons login. Jangan menonaktifkan CSRF.
+Endpoint menggunakan DRF `SessionAuthentication` dan `IsAuthenticated`. Login Flutter menggunakan `POST /auth/api/login/`; sesi Django yang diterbitkan dipakai bersama oleh Eco Actions. Cookie `sessionid` harus dikirim pada setiap request. Untuk POST, PUT, PATCH, dan DELETE, kirim juga cookie `csrftoken` serta header `X-CSRFToken` dengan token terbaru setelah login. Jangan menonaktifkan CSRF pada Eco Actions.
 
-`pbp_django_auth` versi 0.4.0 memiliki `CookieRequest.login()` yang mengharapkan respons JSON berstatus 200, sedangkan login project mengembalikan HTML/redirect, sehingga keduanya belum langsung kompatibel. Saat integrasi Flutter, sediakan/alokasikan alur login yang menghasilkan sesi dan respons JSON sesuai kontrak Flutter, serta cara mengirim token CSRF; jangan menganggap login sudah tersedia. `CookieRequest.postJson()` menerima body JSON dan headers; periksa apakah versi Flutter yang dipakai menyediakan PUT/PATCH/DELETE atau gunakan HTTP client yang mendukung metode itu sambil mempertahankan cookie dan header CSRF. Flutter Web lintas origin juga memerlukan konfigurasi cookie dan CORS yang sesuai deployment.
+Flutter Web pada port berbeda memerlukan konfigurasi CORS dan origin CSRF yang sesuai. Untuk pengujian lokal, origin tertentu dapat ditambahkan melalui environment `KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS` (daftar dipisahkan koma); contohnya `http://127.0.0.1:57093`. Gunakan hostname frontend dan backend yang sama agar cookie CSRF dapat dibaca oleh browser. Untuk deployment, konfigurasikan origin terpercaya dan alur token sesuai domain aktual.
+
+`pbp_django_auth` 0.4.0 hanya menyediakan GET dan POST; PUT dan DELETE memerlukan HTTP client yang memakai sesi dan token CSRF yang sama. Endpoint autentikasi dari modul kelompok saat ini memiliki `csrf_exempt` dan perlu ditinjau oleh pemilik autentikasi sebelum deployment.
 
 Referensi: https://www.django-rest-framework.org/api-guide/authentication/#sessionauthentication dan https://pub.dev/documentation/pbp_django_auth/latest/pbp_django_auth/CookieRequest-class.html
 

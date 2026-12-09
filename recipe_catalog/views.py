@@ -3,6 +3,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.views.decorators.http import require_POST, require_GET
+from django.views.decorators.csrf import csrf_exempt
 from django.core.paginator import Paginator
 from .models import Recipe, EducationArticle
 from .forms import RecipeForm, EducationArticleForm
@@ -145,6 +146,25 @@ def recipe_detail_api(request, recipe_id):
     })
 
 @require_GET
+def article_list_api(request):
+    articles = EducationArticle.objects.all().order_by('-created_at')
+    return JsonResponse({
+        'status': 'success',
+        'is_editor': is_editor_or_superuser(request.user),
+        'articles': [
+            {
+                'id': article.id,
+                'title': article.title,
+                'snippet': article.snippet,
+                'read_time_minutes': article.read_time_minutes,
+                'category': article.category,
+                'created_at': article.created_at.strftime('%d %b %Y'),
+            }
+            for article in articles
+        ]
+    })
+
+@require_GET
 def article_detail_api(request, article_id):
     article = get_object_or_404(EducationArticle, pk=article_id)
     return JsonResponse({
@@ -160,6 +180,7 @@ def article_detail_api(request, article_id):
         }
     })
 
+@csrf_exempt
 @login_required
 @user_passes_test(is_editor_or_superuser)
 @require_POST
@@ -175,6 +196,7 @@ def article_create_api(request):
         return JsonResponse({'status': 'success', 'message': 'Artikel berhasil dibuat', 'article_id': article.id})
     return JsonResponse({'status': 'error', 'errors': form.errors}, status=400)
 
+@csrf_exempt
 @login_required
 @user_passes_test(is_editor_or_superuser)
 @require_POST
@@ -191,6 +213,7 @@ def article_update_api(request, article_id):
         return JsonResponse({'status': 'success', 'message': 'Artikel berhasil diperbarui'})
     return JsonResponse({'status': 'error', 'errors': form.errors}, status=400)
 
+@csrf_exempt
 @login_required
 @user_passes_test(is_editor_or_superuser)
 @require_POST
