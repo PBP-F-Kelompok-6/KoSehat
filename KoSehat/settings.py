@@ -45,6 +45,12 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 if os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS'):
     CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ['DJANGO_CSRF_TRUSTED_ORIGINS'].split(',') if origin.strip()]
+# Explicit additional origins, e.g. a fixed local Flutter Web port.
+CSRF_TRUSTED_ORIGINS += [
+    origin.strip()
+    for origin in os.environ.get('KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
 
 
 # Application definition
@@ -59,6 +65,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'habit_tracker',
+    'eco_actions',
     'meal_planner',
     'django_cas_ng',
     'user_profile',
@@ -163,6 +170,13 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
+]
+
+# Allow only explicitly configured web application origins in deployment.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('KOSEHAT_EXTRA_CORS_ALLOWED_ORIGINS', '').split(',')
+    if origin.strip()
 ]
 
 CORS_ALLOWED_ORIGIN_REGEXES = [
