@@ -4,6 +4,8 @@ Base path: `/eco-actions/api/`. Tanggal berformat `YYYY-MM-DD` dan mengikuti zon
 
 ## Autentikasi dan CSRF
 
+Untuk Flutter Web lokal dengan backend PWS, jalankan Flutter dengan port tetap (misalnya `flutter run -d chrome --web-port=57093`). Pada environment PWS, tetapkan `KOSEHAT_EXTRA_CORS_ALLOWED_ORIGINS=http://localhost:57093` dan `KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS=http://localhost:57093`, lalu restart layanan. Gunakan origin HTTPS frontend yang sebenarnya saat deployment; jangan memakai wildcard. Browser juga harus mengizinkan cookie lintas situs. Android menggunakan token dari `/auth/api/csrf/` dan Referer HTTPS same-origin.
+
 Endpoint menggunakan DRF `SessionAuthentication` dan `IsAuthenticated`. Login Flutter menggunakan `POST /auth/api/login/`; sesi Django yang diterbitkan dipakai bersama oleh Eco Actions. Cookie `sessionid` harus dikirim pada setiap request. Untuk POST, PUT, PATCH, dan DELETE, kirim juga cookie `csrftoken` serta header `X-CSRFToken` dengan token terbaru setelah login. Jangan menonaktifkan CSRF pada Eco Actions.
 
 Flutter Web pada port berbeda memerlukan konfigurasi CORS dan origin CSRF yang sesuai. Untuk pengujian lokal, origin tertentu dapat ditambahkan melalui environment `KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS` (daftar dipisahkan koma); contohnya `http://127.0.0.1:57093`. Gunakan hostname frontend dan backend yang sama agar cookie CSRF dapat dibaca oleh browser. Untuk deployment, konfigurasikan origin terpercaya dan alur token sesuai domain aktual.
