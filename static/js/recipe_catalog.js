@@ -434,7 +434,6 @@ let currentActiveRecipeId = null;
         },
         body: JSON.stringify(payload),
       })
-        .then((res) => res.json())
         .then((res) => {
         if (res.status === 403) {
           throw new Error("Anda tidak memiliki izin (Editor/Superuser) untuk melakukan tindakan ini.");
