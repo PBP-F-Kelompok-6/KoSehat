@@ -11,5 +11,6 @@ urlpatterns = [
     path("eco-actions/", include("eco_actions.urls")),
     path("habit-tracker/", include("habit_tracker.urls")),
     path("meal-planner/", include("meal_planner.urls")),
+    path("meal/api/", include("meal_planner.api_urls")),
     path("catalog/", include("recipe_catalog.urls")),
 ]
