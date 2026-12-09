@@ -377,3 +377,29 @@ class HabitTrackerMobileAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["summary"]["completed"], 1)
         self.assertEqual(response.json()["habits"][0]["log"]["is_completed"], True)
+        self.assertEqual(len(response.json()["summary"]["sleep"]["bars"]), 7)
+
+    def test_mobile_api_accumulates_focus_minutes_and_validates_hydration(self):
+        self.client.force_authenticate(user=self.user)
+        first = self.client.post(
+            self.url("api_focus"),
+            {"additional_minutes": 25},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["logged_focus_minutes"], 25)
+
+        second = self.client.post(
+            self.url("api_focus"),
+            {"additional_minutes": 15},
+            format="json",
+        )
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["logged_focus_minutes"], 40)
+
+        invalid_hydration = self.client.post(
+            self.url("api_hydration"),
+            {"amount_ml": 0},
+            format="json",
+        )
+        self.assertEqual(invalid_hydration.status_code, 400)

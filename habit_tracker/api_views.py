@@ -19,9 +19,9 @@ from .api_serializers import (
     HydrationSerializer,
     SleepSerializer,
 )
-from .forms import AddHabitProgressForm
+from .forms import AddFocusTimeForm, AddHabitProgressForm
 from .models import EnergyLog, Habit, HabitLog, HydrationLog, SleepLog
-from .views import DAY_INITIALS, get_or_update_user_streak
+from .views import DAY_INITIALS, format_minutes, get_or_update_user_streak
 
 
 class HabitAPIView(APIView):
@@ -111,6 +111,38 @@ class HabitSummaryAPIView(HabitAPIView):
             item["log"] = HabitLogSerializer(log).data
             habit_items.append(item)
 
+        sleep_bars = []
+        target_sleep_hours = sleep.target_hours
+        for index in range(6, -1, -1):
+            day_date = date - timedelta(days=index)
+            day_sleep = SleepLog.objects.filter(
+                user=request.user,
+                date=day_date,
+            ).first()
+            if day_sleep is None:
+                duration_minutes = 0
+                day_target_sleep_hours = target_sleep_hours
+            else:
+                duration_minutes = day_sleep.duration_minutes
+                day_target_sleep_hours = day_sleep.target_hours
+
+            max_scale_minutes = max(day_target_sleep_hours * 60 * 1.25, 600)
+            height_percent = max(
+                0,
+                min(100, int(duration_minutes / max_scale_minutes * 100)),
+            )
+            sleep_bars.append({
+                "date": day_date.isoformat(),
+                "day_initial": DAY_INITIALS[day_date.weekday()],
+                "duration_minutes": duration_minutes,
+                "duration_str": format_minutes(duration_minutes),
+                "height_percent": height_percent,
+                "is_latest": index == 0,
+            })
+
+        sleep_data = SleepSerializer(sleep).data
+        sleep_data["bars"] = sleep_bars
+
         summary = {
             "total": total,
             "completed": completed,
@@ -119,7 +151,7 @@ class HabitSummaryAPIView(HabitAPIView):
             "best_streak": streak.best_streak,
             "focus": FocusSerializer(focus).data,
             "hydration": HydrationSerializer(hydration).data,
-            "sleep": SleepSerializer(sleep).data,
+            "sleep": sleep_data,
             "weekly_consistency": consistency,
         }
         return Response({
@@ -195,10 +227,16 @@ class SleepAPIView(HabitAPIView):
 class FocusAPIView(HabitAPIView):
     def post(self, request):
         date = selected_date(request)
-        serializer = FocusSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
         focus, _ = EnergyLog.objects.get_or_create(user=request.user, date=date)
-        for field, value in serializer.validated_data.items():
-            setattr(focus, field, value)
-        focus.save()
+        if "additional_minutes" in request.data:
+            form = AddFocusTimeForm(request.data)
+            if not form.is_valid():
+                return Response({"errors": form.errors}, status=status.HTTP_400_BAD_REQUEST)
+            focus.logged_focus_minutes += form.cleaned_data["additional_minutes"]
+            focus.save()
+            return Response(FocusSerializer(focus).data)
+
+        serializer = FocusSerializer(focus, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
         return Response(FocusSerializer(focus).data)

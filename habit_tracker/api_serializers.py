@@ -26,6 +26,7 @@ class HabitLogSerializer(serializers.ModelSerializer):
 
 
 class HydrationSerializer(serializers.ModelSerializer):
+    amount_ml = serializers.IntegerField(min_value=1)
     remaining_ml = serializers.IntegerField(read_only=True)
     progress_percent = serializers.IntegerField(read_only=True)
     target_reached = serializers.BooleanField(read_only=True)
@@ -52,6 +53,13 @@ class SleepSerializer(serializers.ModelSerializer):
         read_only_fields = ("date", "target_minutes", "sleep_status")
 
 
+class SleepSummarySerializer(SleepSerializer):
+    bars = serializers.ListField(child=serializers.DictField(), required=False)
+
+    class Meta(SleepSerializer.Meta):
+        fields = SleepSerializer.Meta.fields + ("bars",)
+
+
 class FocusSerializer(serializers.ModelSerializer):
     focus_target_reached = serializers.BooleanField(read_only=True)
 
@@ -72,5 +80,5 @@ class HabitSummarySerializer(serializers.Serializer):
     best_streak = serializers.IntegerField()
     focus = FocusSerializer()
     hydration = HydrationSerializer()
-    sleep = SleepSerializer()
+    sleep = SleepSummarySerializer()
     weekly_consistency = serializers.ListField(child=serializers.DictField())
