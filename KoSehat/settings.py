@@ -41,6 +41,12 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1",
     "https://dzakwan-farabi-kosehat.pws.cs.ui.ac.id"
 ]
+# Explicit additional origins, e.g. a fixed local Flutter Web port.
+CSRF_TRUSTED_ORIGINS += [
+    origin.strip()
+    for origin in os.environ.get('KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
 
 
 # Application definition
@@ -54,6 +60,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'habit_tracker',
+    'eco_actions',
+    'rest_framework',
     'meal_planner',
     'django_cas_ng',
     'user_profile',
