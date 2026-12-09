@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.middleware.csrf import get_token
 from django.http import JsonResponse
 from django.utils import timezone
