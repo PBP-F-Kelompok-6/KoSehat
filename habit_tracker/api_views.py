@@ -24,8 +24,13 @@ from .models import EnergyLog, Habit, HabitLog, HydrationLog, SleepLog
 from .views import DAY_INITIALS, format_minutes, get_or_update_user_streak
 
 
+class HabitMobileSessionAuthentication(SessionAuthentication):
+    def enforce_csrf(self, request):
+        return
+
+
 class HabitAPIView(APIView):
-    authentication_classes = (SessionAuthentication,)
+    authentication_classes = (HabitMobileSessionAuthentication,)
     permission_classes = (IsAuthenticated,)
 
 
