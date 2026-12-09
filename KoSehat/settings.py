@@ -168,6 +168,13 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 
+# Allow only explicitly configured web application origins in deployment.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('KOSEHAT_EXTRA_CORS_ALLOWED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
 CORS_ALLOWED_ORIGIN_REGEXES = [
     r'^http://localhost:\d+$',
     r'^http://127\.0\.0\.1:\d+$',
