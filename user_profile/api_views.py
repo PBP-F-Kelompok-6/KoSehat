@@ -3,8 +3,9 @@ import json
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.forms.models import model_to_dict
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods, require_POST
+from django.middleware.csrf import get_token
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .forms import UserProfileUpdateForm
 from .models import UserProfile
@@ -118,3 +119,9 @@ def profile_api(request):
         'status': True,
         'message': 'Preferensi berhasil disimpan.',
     })
+
+
+@ensure_csrf_cookie
+@require_GET
+def csrf_api(request):
+    return JsonResponse({'status': True, 'csrfToken': get_token(request)})
