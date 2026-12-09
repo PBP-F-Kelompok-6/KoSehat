@@ -33,8 +33,19 @@ def validation_errors(errors):
     return {key: str(value[0]) if isinstance(value, list) and value else value for key, value in errors.items()}
 
 
+class EcoMobileSessionAuthentication(SessionAuthentication):
+    """Match the group's mobile API session policy for Eco Actions only.
+
+    This deliberately removes CSRF protection from these authenticated views.
+    See the API README for the resulting risk and deployment considerations.
+    """
+
+    def enforce_csrf(self, request):
+        return
+
+
 class EcoAPIView(APIView):
-    authentication_classes = [SessionAuthentication]
+    authentication_classes = [EcoMobileSessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def handle_exception(self, exc):
