@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from habit_tracker.models import (
     EnergyLog,
@@ -289,3 +290,90 @@ class StreakAndDailyResetTests(HabitTrackerTestMixin, TestCase):
         self.assertEqual(data["summary"]["completed"], 0)
         self.assertEqual(data["summary"]["progress_percent"], 0)
         self.assertEqual(data["habits"][0]["current_value"], 0)
+
+
+class HabitTrackerMobileAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username="mobile-user",
+            password="password123",
+        )
+        self.other_user = User.objects.create_user(
+            username="mobile-other",
+            password="password123",
+        )
+        self.habit = Habit.objects.create(
+            user=self.user,
+            title="Jalan kaki",
+            category="exercise",
+            target_value=10,
+            unit="menit",
+        )
+
+    def url(self, name, *args):
+        return reverse(f"habit_tracker:{name}", args=args)
+
+    def test_unauthenticated_api_returns_json(self):
+        response = self.client.get(self.url("api_habits"))
+        self.assertIn(response.status_code, (401, 403))
+        self.assertEqual(response["Content-Type"], "application/json")
+        self.assertIn("detail", response.json())
+
+    def test_mobile_api_creates_habit_and_returns_json(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            self.url("api_habits"),
+            {
+                "title": "Minum air",
+                "category": "water",
+                "target_value": 8,
+                "unit": "gelas",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["title"], "Minum air")
+        self.assertTrue(Habit.objects.filter(user=self.user, title="Minum air").exists())
+
+    def test_mobile_api_updates_habit_log(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            self.url("api_habit_progress", self.habit.id),
+            {"additional_value": 4},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["current_value"], 4)
+        self.assertEqual(response.json()["progress_percent"], 40)
+
+    def test_mobile_api_cannot_access_another_users_habit(self):
+        other_habit = Habit.objects.create(user=self.other_user, title="Privat")
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(
+            self.url("api_habit_toggle", other_habit.id),
+            format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response["Content-Type"], "application/json")
+
+    def test_mobile_api_rejects_invalid_date_as_json(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(
+            self.url("api_summary"),
+            {"date": "09-12-2026"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response["Content-Type"], "application/json")
+
+    def test_mobile_api_summary_uses_shared_database(self):
+        self.client.force_authenticate(user=self.user)
+        HabitLog.objects.create(
+            habit=self.habit,
+            date=timezone.localdate(),
+            current_value=10,
+        )
+        response = self.client.get(self.url("api_summary"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["summary"]["completed"], 1)
+        self.assertEqual(response.json()["habits"][0]["log"]["is_completed"], True)
