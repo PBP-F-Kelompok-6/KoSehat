@@ -21,7 +21,7 @@ from .api_serializers import (
 )
 from .forms import AddFocusTimeForm, AddHabitProgressForm
 from .models import EnergyLog, Habit, HabitLog, HydrationLog, SleepLog
-from .views import format_minutes, get_or_update_user_streak, get_weekly_consistency
+from .views import DAY_INITIALS, format_minutes, get_or_update_user_streak
 
 
 class HabitMobileSessionAuthentication(SessionAuthentication):
@@ -88,7 +88,24 @@ class HabitSummaryAPIView(HabitAPIView):
         focus, _ = EnergyLog.objects.get_or_create(user=request.user, date=date)
         streak = get_or_update_user_streak(request.user, timezone.localdate())
 
-        consistency = get_weekly_consistency(request.user, date)
+        monday = date - timedelta(days=date.weekday())
+        consistency = []
+        for offset in range(7):
+            day = monday + timedelta(days=offset)
+            day_habits = habits.filter(created_at__date__lte=day)
+            day_total = day_habits.count()
+            day_completed = HabitLog.objects.filter(
+                habit__in=day_habits,
+                date=day,
+                is_completed=True,
+            ).count()
+            consistency.append({
+                "date": day.isoformat(),
+                "day_name": DAY_INITIALS[day.weekday()],
+                "percent": round(day_completed / day_total * 100) if day_total else 0,
+                "is_current": day == timezone.localdate(),
+                "is_future": day > timezone.localdate(),
+            })
 
         habit_items = []
         for habit in habits:
