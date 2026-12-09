@@ -8,6 +8,11 @@ from django.core.paginator import Paginator
 from .models import Recipe, EducationArticle
 from .forms import RecipeForm, EducationArticleForm
 from .services import get_or_fetch_recipes
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.response import Response
+from .serializers import EducationArticleSerializer, RecipeDetailSerializer, RecipeSummarySerializer
 
 def is_admin(user):
     return user.is_staff or user.is_superuser
@@ -20,6 +25,17 @@ def is_editor_or_superuser(user):
     return user.is_authenticated and (
         is_admin(user) or user.groups.filter(name='Editor').exists()
     )
+
+
+class ArticleEditorPermission(BasePermission):
+    def has_permission(self, request, view):
+        return is_editor_or_superuser(request.user)
+
+
+class MobileSessionAuthentication(SessionAuthentication):
+    def enforce_csrf(self, request):
+        return
+
 
 def recipe_catalog_view(request):
     recipes = get_or_fetch_recipes(number=24)
@@ -39,7 +55,8 @@ def recipe_catalog_view(request):
     }
     return render(request, 'recipe_catalog.html', context)
 
-@require_GET
+@api_view(['GET'])
+@permission_classes([AllowAny])
 def recipe_filter_ajax(request):
     search_query = request.GET.get('q', '').strip()
     tag_filter = request.GET.get('tag', '').strip()
@@ -60,23 +77,9 @@ def recipe_filter_ajax(request):
     paginator = Paginator(recipes, 6)
     page_obj = paginator.get_page(page_number)
 
-    recipes_data = [
-        {
-            'id': r.id,
-            'external_api_id': r.external_api_id,
-            'title': r.title,
-            'description': r.description,
-            'image_url': r.image_url,
-            'prep_time_minutes': r.prep_time_minutes,
-            'estimated_cost': float(r.estimated_cost),
-            'estimated_cost_formatted': f"Rp{r.estimated_cost:,.0f}".replace(',', '.'),
-            'protein_grams': r.protein_grams,
-            'tag': r.tag,
-        }
-        for r in page_obj
-    ]
+    recipes_data = RecipeSummarySerializer(page_obj, many=True).data
 
-    return JsonResponse({
+    return Response({
         'status': 'success',
         'recipes': recipes_data,
         'pagination': {
@@ -120,7 +123,8 @@ def recipe_detail_view(request, recipe_id):
     }
     return render(request, 'recipe_detail.html', context)
 
-@require_GET
+@api_view(['GET'])
+@permission_classes([AllowAny])
 def recipe_detail_api(request, recipe_id):
     """
     Endpoint AJAX untuk mengembalikan data detail resep secara lengkap
@@ -128,96 +132,58 @@ def recipe_detail_api(request, recipe_id):
     """
     recipe = get_object_or_404(Recipe, pk=recipe_id)
     
-    return JsonResponse({
+    return Response({
         'status': 'success',
-        'recipe': {
-            'id': recipe.id,
-            'title': recipe.title,
-            'description': recipe.description,
-            'image_url': recipe.image_url or '/static/images/placeholder-recipe.jpg',
-            'prep_time_minutes': recipe.prep_time_minutes,
-            'estimated_cost_formatted': recipe.estimated_cost_formatted,
-            'protein_grams': recipe.protein_grams,
-            'tag': recipe.tag,
-            'ingredients': recipe.ingredients,
-            'equipments': recipe.equipments,
-            'instructions': recipe.instructions,
-        }
+        'recipe': RecipeDetailSerializer(recipe).data,
     })
 
-@require_GET
+@api_view(['GET'])
+@permission_classes([AllowAny])
 def article_list_api(request):
     articles = EducationArticle.objects.all().order_by('-created_at')
-    return JsonResponse({
+    articles_data = EducationArticleSerializer(articles, many=True).data
+    for article in articles_data:
+        article.pop('content')
+    return Response({
         'status': 'success',
         'is_editor': is_editor_or_superuser(request.user),
-        'articles': [
-            {
-                'id': article.id,
-                'title': article.title,
-                'snippet': article.snippet,
-                'read_time_minutes': article.read_time_minutes,
-                'category': article.category,
-                'created_at': article.created_at.strftime('%d %b %Y'),
-            }
-            for article in articles
-        ]
+        'articles': articles_data,
     })
 
-@require_GET
+@api_view(['GET'])
+@permission_classes([AllowAny])
 def article_detail_api(request, article_id):
     article = get_object_or_404(EducationArticle, pk=article_id)
-    return JsonResponse({
+    return Response({
         'status': 'success',
-        'article': {
-            'id': article.id,
-            'title': article.title,
-            'snippet': article.snippet,
-            'content': article.content,
-            'read_time_minutes': article.read_time_minutes,
-            'category': article.category,
-            'created_at': article.created_at.strftime('%d %b %Y'),
-        }
+        'article': EducationArticleSerializer(article).data,
     })
 
-@csrf_exempt
-@login_required
-@user_passes_test(is_editor_or_superuser)
-@require_POST
+@api_view(['POST'])
+@authentication_classes([MobileSessionAuthentication])
+@permission_classes([ArticleEditorPermission])
 def article_create_api(request):
-    try:
-        data = json.loads(request.body)
-        form = EducationArticleForm(data)
-    except json.JSONDecodeError:
-        form = EducationArticleForm(request.POST)
+    serializer = EducationArticleSerializer(data=request.data)
+    if serializer.is_valid():
+        article = serializer.save()
+        return Response({'status': 'success', 'message': 'Artikel berhasil dibuat', 'article_id': article.id})
+    return Response({'status': 'error', 'errors': serializer.errors}, status=400)
 
-    if form.is_valid():
-        article = form.save()
-        return JsonResponse({'status': 'success', 'message': 'Artikel berhasil dibuat', 'article_id': article.id})
-    return JsonResponse({'status': 'error', 'errors': form.errors}, status=400)
-
-@csrf_exempt
-@login_required
-@user_passes_test(is_editor_or_superuser)
-@require_POST
+@api_view(['POST'])
+@authentication_classes([MobileSessionAuthentication])
+@permission_classes([ArticleEditorPermission])
 def article_update_api(request, article_id):
     article = get_object_or_404(EducationArticle, pk=article_id)
-    try:
-        data = json.loads(request.body)
-        form = EducationArticleForm(data, instance=article)
-    except json.JSONDecodeError:
-        form = EducationArticleForm(request.POST, instance=article)
+    serializer = EducationArticleSerializer(article, data=request.data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response({'status': 'success', 'message': 'Artikel berhasil diperbarui'})
+    return Response({'status': 'error', 'errors': serializer.errors}, status=400)
 
-    if form.is_valid():
-        form.save()
-        return JsonResponse({'status': 'success', 'message': 'Artikel berhasil diperbarui'})
-    return JsonResponse({'status': 'error', 'errors': form.errors}, status=400)
-
-@csrf_exempt
-@login_required
-@user_passes_test(is_editor_or_superuser)
-@require_POST
+@api_view(['POST'])
+@authentication_classes([MobileSessionAuthentication])
+@permission_classes([ArticleEditorPermission])
 def article_delete_api(request, article_id):
     article = get_object_or_404(EducationArticle, pk=article_id)
     article.delete()
-    return JsonResponse({'status': 'success', 'message': 'Artikel berhasil dihapus'})
+    return Response({'status': 'success', 'message': 'Artikel berhasil dihapus'})
