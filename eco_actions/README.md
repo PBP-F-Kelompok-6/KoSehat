@@ -4,15 +4,11 @@ Base path: `/eco-actions/api/`. Tanggal berformat `YYYY-MM-DD` dan mengikuti zon
 
 ## Autentikasi dan CSRF
 
-Untuk Flutter Web lokal dengan backend PWS, jalankan Flutter dengan port tetap (misalnya `flutter run -d chrome --web-port=57093`). Pada environment PWS, tetapkan `KOSEHAT_EXTRA_CORS_ALLOWED_ORIGINS=http://localhost:57093` dan `KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS=http://localhost:57093`, lalu restart layanan. Gunakan origin HTTPS frontend yang sebenarnya saat deployment; jangan memakai wildcard. Browser juga harus mengizinkan cookie lintas situs. Android menggunakan token dari `/auth/api/csrf/` dan Referer HTTPS same-origin.
+Endpoint memakai DRF `EcoMobileSessionAuthentication` dan `IsAuthenticated`. Login melalui `POST /auth/api/login/`; kirim cookie `sessionid` yang sama untuk seluruh request. Data dibatasi berdasarkan pengguna yang login. Sesuai pola API mobile Meal Planner, autentikasi khusus endpoint Eco Actions **tidak memeriksa token CSRF, Origin, atau Referer**. Pengaturan CSRF global dan modul lain tidak diubah.
 
-Endpoint menggunakan DRF `SessionAuthentication` dan `IsAuthenticated`. Login Flutter menggunakan `POST /auth/api/login/`; sesi Django yang diterbitkan dipakai bersama oleh Eco Actions. Cookie `sessionid` harus dikirim pada setiap request. Untuk POST, PUT, PATCH, dan DELETE, kirim juga cookie `csrftoken` serta header `X-CSRFToken` dengan token terbaru setelah login. Jangan menonaktifkan CSRF pada Eco Actions.
+**Risiko keamanan:** pengecualian ini menghapus perlindungan CSRF untuk semua operasi Eco Actions yang memakai cookie sesi. Situs lain berpotensi memicu perubahan data pengguna yang sedang login jika browser mengirim cookie dan request dapat melewati batasan lainnya. CORS tidak menggantikan perlindungan CSRF. Kebijakan cookie dan origin deployment harus ditinjau bersama kelompok; alternatif lebih kuat adalah autentikasi tanpa cookie yang disepakati bersama atau mengembalikan pemeriksaan CSRF dengan origin frontend tepercaya.
 
-Flutter Web pada port berbeda memerlukan konfigurasi CORS dan origin CSRF yang sesuai. Untuk pengujian lokal, origin tertentu dapat ditambahkan melalui environment `KOSEHAT_EXTRA_CSRF_TRUSTED_ORIGINS` (daftar dipisahkan koma); contohnya `http://127.0.0.1:57093`. Gunakan hostname frontend dan backend yang sama agar cookie CSRF dapat dibaca oleh browser. Untuk deployment, konfigurasikan origin terpercaya dan alur token sesuai domain aktual.
-
-`pbp_django_auth` 0.4.0 hanya menyediakan GET dan POST; PUT dan DELETE memerlukan HTTP client yang memakai sesi dan token CSRF yang sama. Endpoint autentikasi dari modul kelompok saat ini memiliki `csrf_exempt` dan perlu ditinjau oleh pemilik autentikasi sebelum deployment.
-
-Referensi: https://www.django-rest-framework.org/api-guide/authentication/#sessionauthentication dan https://pub.dev/documentation/pbp_django_auth/latest/pbp_django_auth/CookieRequest-class.html
+Flutter Web tetap memerlukan CORS dan credentials untuk origin frontend. Untuk pengujian pada port tetap, konfigurasi `KOSEHAT_EXTRA_CORS_ALLOWED_ORIGINS` dapat memuat origin yang tepat; browser juga harus mengizinkan cookie lintas situs. Flutter saat ini tetap memperoleh token dari `/auth/api/csrf/` dan mengirimkannya untuk kompatibilitas, meskipun endpoint Eco Actions tidak memvalidasinya. `pbp_django_auth` 0.4.0 hanya menyediakan GET dan POST; PUT, PATCH dan DELETE menggunakan HTTP client dengan sesi yang sama.
 
 ## Endpoint
 
@@ -30,7 +26,7 @@ Jangan gunakan `week` bersamaan dengan `start_date`/`end_date`. Hari tanpa check
 
 ## Contoh create
 
-`POST /eco-actions/api/check-ins/` dengan `Content-Type: application/json`, cookie sesi dan cookie CSRF serta `X-CSRFToken`:
+`POST /eco-actions/api/check-ins/` dengan `Content-Type: application/json`, cookie sesi (header CSRF tidak diwajibkan oleh endpoint ini):
 
 ```json
 {"date":"2026-12-01","reusable_bottle":true,"save_electricity":true,"went_shopping":true,"reusable_bag":false,"waste_categories":["organic","recyclable"]}
@@ -64,6 +60,6 @@ Respons 200 untuk `GET weekly-summary/?week=2026-12-01`:
 
   `existing_check_in_id` adalah ID check-in milik pengguna yang sedang login dan dapat langsung digunakan untuk membuka detail atau edit. Format ini juga berlaku jika tanggal saat update berbenturan.
 
-- `403`: belum login atau validasi CSRF gagal. DRF SessionAuthentication menggunakan 403 untuk keduanya; respons memiliki `ok: false` dan `message`.
+- `403`: belum login; respons memiliki `ok: false` dan `message`.
 - `404`: check-in tidak ditemukan atau milik pengguna lain.
 - `405`: metode tidak didukung.

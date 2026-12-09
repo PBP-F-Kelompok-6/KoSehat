@@ -105,7 +105,7 @@ class EcoActionsTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.user)
-        self.assertEqual(client.post(self.url, data=json.dumps(self.data), content_type="application/json").status_code, 403)
+        self.assertEqual(client.post(self.url, data=json.dumps(self.data), content_type="application/json").status_code, 201)
 
     def test_invalid_json_and_update_conflict(self):
         self.assertEqual(self.client.post(self.url, data="[1]", content_type="application/json").status_code, 400)
@@ -125,9 +125,8 @@ class EcoActionsTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("sessionid", client.cookies)
         self.assertEqual(client.get(self.url).status_code, 200)
-        self.assertEqual(client.post(self.url, json.dumps(self.data), content_type="application/json").status_code, 403)
+        response = client.post(self.url, json.dumps(self.data), content_type="application/json")
         csrf = client.cookies["csrftoken"].value
-        response = client.post(self.url, json.dumps(self.data), content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
         self.assertEqual(response.status_code, 201, response.content)
         url = self.detail(response.json()["check_in"]["id"])
         response = client.patch(url, json.dumps({"reusable_bottle": False}), content_type="application/json", HTTP_X_CSRFTOKEN=csrf)
