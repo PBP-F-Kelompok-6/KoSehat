@@ -291,6 +291,69 @@ class StreakAndDailyResetTests(HabitTrackerTestMixin, TestCase):
         self.assertEqual(data["summary"]["progress_percent"], 0)
         self.assertEqual(data["habits"][0]["current_value"], 0)
 
+    def test_streak_recomputes_previous_day_even_when_already_checked_today(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        HabitLog.objects.create(
+            habit=self.habit,
+            date=yesterday,
+            current_value=1,
+        )
+        UserStreak.objects.create(
+            user=self.user,
+            current_streak=0,
+            last_checked_date=timezone.localdate(),
+        )
+
+        summary = self.client.get(self.url("get_habits")).json()["summary"]
+
+        self.assertEqual(summary["streak"], 1)
+
+    def test_streak_counts_consecutive_completed_days_ending_yesterday(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        two_days_ago = yesterday - timedelta(days=1)
+        HabitLog.objects.create(
+            habit=self.habit,
+            date=two_days_ago,
+            current_value=1,
+        )
+        HabitLog.objects.create(
+            habit=self.habit,
+            date=yesterday,
+            current_value=1,
+        )
+
+        summary = self.client.get(self.url("get_habits")).json()["summary"]
+
+        self.assertEqual(summary["streak"], 2)
+
+    def test_weekly_consistency_excludes_habits_created_after_each_day(self):
+        today = timezone.localdate()
+        yesterday = today - timedelta(days=1)
+        Habit.objects.filter(pk=self.habit.pk).update(
+            created_at=timezone.make_aware(datetime.combine(yesterday, time.min))
+        )
+        HabitLog.objects.create(
+            habit=self.habit,
+            date=yesterday,
+            current_value=1,
+        )
+        later_habit = Habit.objects.create(
+            user=self.user,
+            title="Habit baru",
+            target_value=1,
+            unit="kali",
+        )
+        Habit.objects.filter(pk=later_habit.pk).update(
+            created_at=timezone.make_aware(datetime.combine(today, time.min))
+        )
+
+        weekly = self.client.get(self.url("get_habits")).json()["summary"][
+            "weekly_consistency"
+        ]
+        yesterday_data = next(item for item in weekly if item["date"] == yesterday.isoformat())
+
+        self.assertEqual(yesterday_data["percent"], 100)
+
 
 class HabitTrackerMobileAPITests(TestCase):
     def setUp(self):

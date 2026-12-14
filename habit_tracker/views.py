@@ -65,47 +65,78 @@ def get_selected_date(request):
 def get_or_update_user_streak(user, today):
     streak_obj, created = UserStreak.objects.get_or_create(user=user)
 
-    if created or streak_obj.last_checked_date is None:
-        streak_obj.last_checked_date = today
-        streak_obj.save()
-        return streak_obj
+    # A streak shown on day N represents consecutive fully completed days
+    # ending on day N-1. The current day is intentionally not counted until
+    # the next day, so opening or refreshing the page cannot increase streak.
+    current_streak = 0
+    check_date = today - timedelta(days=1)
 
-    if streak_obj.last_checked_date >= today:
-        return streak_obj
-
-    check_date = streak_obj.last_checked_date
-    current_streak = streak_obj.current_streak
-    best_streak = streak_obj.best_streak
-
-    while check_date < today:
+    while True:
         habits_on_date = Habit.objects.filter(
             user=user,
+            is_active=True,
             created_at__date__lte=check_date,
         )
 
         if not habits_on_date.exists():
-            current_streak = 0
-        else:
-            completed_count = HabitLog.objects.filter(
-                habit__in=habits_on_date,
-                date=check_date,
-                is_completed=True,
-            ).count()
+            break
 
-            if completed_count == habits_on_date.count():
-                current_streak += 1
-                best_streak = max(best_streak, current_streak)
-            else:
-                current_streak = 0
+        completed_count = HabitLog.objects.filter(
+            habit__in=habits_on_date,
+            date=check_date,
+            is_completed=True,
+        ).count()
 
-        check_date += timedelta(days=1)
+        if completed_count != habits_on_date.count():
+            break
 
+        current_streak += 1
+        check_date -= timedelta(days=1)
+
+    best_streak = max(streak_obj.best_streak, current_streak)
     streak_obj.current_streak = current_streak
     streak_obj.best_streak = best_streak
     streak_obj.last_checked_date = today
     streak_obj.save()
 
     return streak_obj
+
+
+def get_weekly_consistency(user, week_date):
+    """Return consistency using only habits that existed on each day."""
+    monday = week_date - timedelta(days=week_date.weekday())
+    current_date = timezone.localdate()
+    weekly_consistency = []
+
+    for day_offset in range(7):
+        consistency_date = monday + timedelta(days=day_offset)
+        habits_for_day = Habit.objects.filter(
+            user=user,
+            is_active=True,
+            created_at__date__lte=consistency_date,
+        )
+        total_for_day = habits_for_day.count()
+        completed_for_day = HabitLog.objects.filter(
+            habit__in=habits_for_day,
+            date=consistency_date,
+            is_completed=True,
+        ).count()
+
+        weekly_consistency.append(
+            {
+                "date": consistency_date.isoformat(),
+                "day_name": DAY_INITIALS[consistency_date.weekday()],
+                "percent": (
+                    round(completed_for_day / total_for_day * 100)
+                    if total_for_day
+                    else 0
+                ),
+                "is_current": consistency_date == current_date,
+                "is_future": consistency_date > current_date,
+            }
+        )
+
+    return weekly_consistency
 
 
 @login_required(login_url="/auth/login/")
@@ -233,38 +264,7 @@ def get_habits_json(request):
             }
         )
 
-    current_date = timezone.localdate()
-    monday = current_date - timedelta(days=current_date.weekday())
-    weekly_consistency = []
-
-    for day_offset in range(7):
-        consistency_date = monday + timedelta(days=day_offset)
-        habits_for_day = Habit.objects.filter(
-            user=user,
-            created_at__date__lte=consistency_date,
-        )
-        total_for_day = habits_for_day.count()
-        completed_for_day = HabitLog.objects.filter(
-            habit__in=habits_for_day,
-            date=consistency_date,
-            is_completed=True,
-        ).count()
-
-        consistency_percent = (
-            round(completed_for_day / total_for_day * 100)
-            if total_for_day
-            else 0
-        )
-
-        weekly_consistency.append(
-            {
-                "date": consistency_date.isoformat(),
-                "day_name": DAY_INITIALS[consistency_date.weekday()],
-                "percent": consistency_percent,
-                "is_current": consistency_date == current_date,
-                "is_future": consistency_date > current_date,
-            }
-        )
+    weekly_consistency = get_weekly_consistency(user, timezone.localdate())
 
     return JsonResponse(
         {
